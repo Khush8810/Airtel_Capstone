@@ -1,0 +1,20 @@
+
+# Python virtual environment
+.venv/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+
+# Local database
+data/care.db
+
+# Testing cache
+.pytest_cache/
+
+# Operating system files
+.DS_Store
+Thumbs.db

@@ -68,24 +68,7 @@ I compared three strategies for imputing missing monthly charges:
 
 **Evidence:** `outputs/imputation_experiment.csv`
 
-### A-2. Missing-Value Imputation Comparison
-
-I compared three strategies for imputing missing monthly charges:
-
-| Strategy | MAE (INR) |
-|---|---:|
-| Global mean | 235.27 |
-| Global median | 227.90 |
-| Plan-level median | 48.50 |
-
-**Selected strategy:** Plan-level median.
-
-**Reason:** It achieved the lowest MAE (INR 48.50), substantially outperforming the global mean and global median. It also accounts for differences in charges across subscription plans.
-
-**Trade-off:** Plan-level imputation depends on having a valid plan category. A fallback is needed when a plan category is unavailable.
-
-**Evidence:** `outputs/imputation_experiment.csv`
-A global median could be a better choice if plan labels are missing or unreliable, because it provides a fallback for all subscribers. However, in this experiment, its MAE was 227.90, much higher than the plan-specific median's MAE of 48.50.
+A global median could be a better choice if plan labels are missing or unreliable, because it provides a fallback for all subscribers. However, its measured MAE was 227.90, much higher than the plan-specific median's MAE of 48.50.
 
 
 ## Part B — Relational Layer and SQL Answers
@@ -338,20 +321,22 @@ The prompt-ablation experiment showed that without the six rules, there were **1
 
 The urgency-only queue had 25 distinct subscribers and a churn rate of 0.12. The risk-aware queue had 23 distinct subscribers and a churn rate of 0.6087, giving a 4.39 times lift over the base churn rate of 0.1386. The urgency-only queue included 17 Low-risk tickets that are pushed down by risk-aware prioritisation. I would use the risk-aware queue when the business objective is to focus limited retention capacity on customers most likely to churn. I would use urgency-only when immediate service severity, fairness across customers or contractual response-time obligations must take priority over churn prevention.
 
+
+
 ## Trade-off ledger
 
 | Decision | Alternatives compared | Measured numbers and output file | Choice | What it costs |
 |---|---|---|---|---|
-| A-2 | Mean vs median vs plan-level median imputation | Global mean 235.27; global median 227.9; plan median 48.5. `outputs/` imputation comparison file. | Plan-level median where appropriate | Requires enough observations within each plan; small groups can be unstable. |
-| B-1 | SQLite vs pandas vs DuckDB | q07: 0.0226s, 0.0158s, 0.0117s. q08: 0.0631s, 1.3755s, 0.0345s. `outputs/` query timing results. | DuckDB for faster analytical queries in these measurements | Adds another database engine and its dependency. |
-| C-2 | IQR and z-score outlier rules with different cut-offs | IQR: 1× = 254, 1.5× = 160, 3× = 34; z-score 3 = 64. `outputs/outliers.csv`. | IQR 1.5× as a balanced rule | Some genuine extreme cases may be flagged; other unusual cases may remain. |
-| C-4 | Smaller vs larger sample size | At n=40, power was 26%; at n=160, power was 89.15%. `outputs/error_rates.csv`. | n=160 for greater power | Requires 120 additional tickets. |
-| D-2 | Logistic regression, random forest, gradient boosting and KNN | Best cross-validation AUC: logistic regression 0.8783; gradient boosting 0.8698; random forest 0.8509. `outputs/` model comparison file. | Logistic regression | May miss nonlinear patterns that more complex models can capture. |
-| D-3 | No balancing, class weights and SMOTE | Recall: 0.3485, 0.7576 and 0.7424; F1: 0.4554, 0.5000 and 0.4975. `outputs/` imbalance comparison file. | Class weights | More false positives and lower precision. |
-| D-4 | Different churn-probability thresholds | Selected threshold 0.30 gave maximum measured net value INR 27,160; threshold 0.25 gave best F1 of 0.5442. `outputs/` threshold results. | 0.30 for business value | The threshold depends on assumed contact costs and benefits. |
-| E-1 | One, two or three extraction attempts | Accepted: 230, 293, 293; mean attempts: 1.00, 1.2333, 1.2567. `outputs/extraction_tradeoff.csv`. | Two attempts | Seven tickets remain rejected; retries add processing cost. |
-| E-2 | Article vs window retrieval; k=1 vs k=3; different thresholds | Selected article, k=3, threshold 0.30: 29 correct, 10 correct refusals, 11 over-refusals, 0 wrong. `outputs/retrieval_eval.csv`. | Article-level retrieval, k=3, threshold 0.30 | Higher threshold causes more over-refusals; simple hash embeddings do not understand meaning. |
-| E-4 | Urgency-only vs risk-aware ticket order | Churn rate 0.12 vs 0.6087; risk-aware lift 4.39; 17 Low-risk tickets in urgency-only queue. `outputs/queue_evaluation.json`. | Risk-aware for retention targeting | Some lower-risk customers may wait longer, and the risk-aware queue covers fewer distinct subscribers. |
+| A-2 | Mean vs median vs plan-level median imputation | Global mean MAE: 235.27; global median MAE: 227.90; plan median MAE: 48.50. `outputs/imputation_experiment.csv`. | Plan-level median where appropriate | Requires enough observations within each plan; small groups can be unstable. |
+| B-1 | SQLite vs pandas vs DuckDB | q07: SQLite 0.0226s, pandas 0.0158s, DuckDB 0.0117s. q08: SQLite 0.0631s, pandas 1.3755s, DuckDB 0.0345s. `outputs/engine_comparison.csv`. | DuckDB for faster analytical queries in these measurements | Adds another database engine and its dependency. |
+| C-2 | Different statistical cut-offs and sample sizes | Type I error: 6.85% at n=40 vs 5.55% at n=160. Power: 26% at n=40 vs 89.15% at n=160. `outputs/error_rates.csv`. | n=160 for greater statistical power | Requires 120 additional tickets. |
+| C-4 | IQR and z-score outlier rules with different cut-offs | IQR: 1× = 254, 1.5× = 160, 3× = 34; z-score 3 = 64. `outputs/outliers.csv`. | IQR 1.5× as a balanced rule | Some genuine extreme cases may be flagged; other unusual cases may remain. |
+| D-2 | Logistic regression, random forest, gradient boosting and KNN | Best cross-validation AUC: logistic regression 0.8783; gradient boosting 0.8698; random forest 0.8509. `outputs/model_comparison.csv`. | Logistic regression | May miss nonlinear patterns that more complex models can capture. |
+| D-3 | No balancing, class weights and SMOTE | Recall: 0.3485, 0.7576 and 0.7424; F1: 0.4554, 0.5000 and 0.4975. `outputs/imbalance_comparison.csv`. | Class weights | More false positives and lower precision. |
+| D-4 | Different churn-probability thresholds | Selected threshold 0.30 gave maximum measured net value INR 27,160; threshold 0.25 gave F1 of 0.5442. `outputs/threshold_table.csv`; `outputs/chosen_threshold.json`. | 0.30 for business value | The threshold depends on assumed contact costs and benefits. |
+| E-1 | One, two or three extraction attempts | Accepted: 230, 293, 293; mean attempts: 1.0000, 1.2333, 1.2567. `outputs/extraction_tradeoff.csv`. | Two attempts | Seven tickets remain rejected; retries add processing cost. |
+| E-2 | Article vs window retrieval; k=1 vs k=3; different thresholds | Selected article, k=3, threshold 0.30: 19 correct answers, 10 correct refusals, 11 over-refusals, 0 wrong answers. `outputs/retrieval_eval.csv`; `outputs/rag_choice.json`. | Article-level retrieval, k=3, threshold 0.30 | Higher threshold causes more over-refusals; simple hash embeddings do not understand meaning. |
+| E-4 | Urgency-only vs risk-aware ticket order | Churn rate: 0.12 vs 0.6087; risk-aware lift: 4.39×; distinct subscribers: 25 vs 23; 17 Low-band tickets in urgency-only queue. `outputs/queue_evaluation.json`; `outputs/priority_queue.csv`. | Risk-aware for retention targeting | Some lower-risk customers may wait longer, and the risk-aware queue covers fewer distinct subscribers. |
 
 ## Leadership Decision Memo
 
